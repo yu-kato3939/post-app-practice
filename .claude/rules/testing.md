@@ -1,6 +1,6 @@
 # テストの決まり
 
-`tests/Feature/` の `PostStoreTest` / `PostUpdateTest` / `ReplyTest` に揃える。
+新しい Feature テストの雛形は `PostStoreTest` に合わせる。`private User $user` と `private Category $category` をプロパティに持ち、`setUp()` で `$this->category` と `$this->user` に代入する。
 
 ## 書く・回す
 
