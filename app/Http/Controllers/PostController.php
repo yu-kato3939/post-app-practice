@@ -10,6 +10,7 @@ class PostController extends Controller
 {
     public function index()
     {
+        // タイムラインに出すポスト一覧（新しい順）とカテゴリ一覧を取得して表示する
         // 同時刻のポストが入れ替わらないよう id の降順も使う
         $posts = Post::with(['user', 'category'])->latest()->latest('id')->get();
         $categories = Category::orderBy('id')->get();
@@ -57,6 +58,7 @@ class PostController extends Controller
 
     public function destroy(Post $post)
     {
+        // 投稿者本人かを確かめてからポストを削除し、タイムラインへ戻る
         $this->authorize('delete', $post);
 
         $post->delete();

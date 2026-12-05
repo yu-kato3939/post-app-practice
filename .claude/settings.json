@@ -13,5 +13,20 @@
       "Bash(sail test *)",
       "Bash(sail artisan test *)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" || exit 2; out=$(./vendor/bin/sail test </dev/null 2>&1) || { printf '%s\\n' \"$out\" | tail -n 60 >&2; exit 2; }",
+            "timeout": 300,
+            "statusMessage": "テストを実行中..."
+          }
+        ]
+      }
+    ]
   }
 }

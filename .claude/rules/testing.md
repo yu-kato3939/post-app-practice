@@ -6,6 +6,7 @@
 
 - 機能の追加・修正にはテストも書く。置き場は `tests/Feature/`。
 - 書いたら `./vendor/bin/sail test` で全テストを回し、落ちたら通るまで直す。
+- テストが落ちたまま作業を終えない。
 - `tests/Feature/ExampleTest.php` と `tests/Unit/ExampleTest.php` はひな形。ここには足さない。機能ごとに `XxxTest.php` を新しく作る。
 - テストは `phpunit.xml` の `DB_DATABASE=testing` を使う。開発用 DB には触れない。
 
