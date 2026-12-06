@@ -12,7 +12,11 @@ class PostController extends Controller
     {
         // タイムラインに出すポスト一覧（新しい順）とカテゴリ一覧を取得して表示する
         // 同時刻のポストが入れ替わらないよう id の降順も使う
-        $posts = Post::with(['user', 'category'])->latest()->latest('id')->get();
+        // いいねの数と、ログイン中の本人が押しているかは 1 回のクエリにまとめて取る（N+1 を避ける）
+        $posts = Post::with(['user', 'category'])
+            ->withCount('likes')
+            ->withExists(['likes as liked_by_me' => fn ($query) => $query->where('user_id', auth()->id())])
+            ->latest()->latest('id')->get();
         $categories = Category::orderBy('id')->get();
 
         return view('posts.index', compact('posts', 'categories'));

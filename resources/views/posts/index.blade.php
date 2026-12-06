@@ -35,6 +35,9 @@
         .post-actions a, .post-actions button { background: none; border: none; padding: 0; color: #5B6570; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit; }
         .post-actions a:hover { color: #0F1419; text-decoration: underline; text-underline-offset: 3px; }
         .post-actions button:hover { color: #D6402C; text-decoration: underline; text-underline-offset: 3px; }
+        .post-actions .like-btn { display: inline-flex; align-items: center; gap: 0.3rem; }
+        .post-actions .like-btn .count { font-variant-numeric: tabular-nums; }
+        .post-actions .like-btn.liked { color: #D6402C; }
         .post-actions a:focus-visible, .post-actions button:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; border-radius: 4px; }
         .empty { color: #5B6570; text-align: center; padding: 3.5rem 1rem; }
         .composer { padding: 0.9rem 1rem 1.1rem; border-bottom: 1px solid #EFF1F4; }
@@ -167,6 +170,17 @@
                                     </form>
                                 @endcan
                                 <a href="{{ route('posts.show', $post) }}">返信</a>
+                                {{-- 押していれば DELETE で外し、押していなければ POST で付ける --}}
+                                <form action="{{ route($post->liked_by_me ? 'likes.destroy' : 'likes.store', $post) }}" method="POST" style="display: inline;">
+                                    @csrf
+                                    @if($post->liked_by_me)
+                                        @method('DELETE')
+                                    @endif
+                                    <button type="submit" class="like-btn{{ $post->liked_by_me ? ' liked' : '' }}" aria-pressed="{{ $post->liked_by_me ? 'true' : 'false' }}" aria-label="{{ $post->liked_by_me ? 'いいねを外す' : 'いいねする' }}">
+                                        <span aria-hidden="true">{{ $post->liked_by_me ? '♥' : '♡' }}</span>
+                                        <span class="count">{{ $post->likes_count }}</span>
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     </article>
