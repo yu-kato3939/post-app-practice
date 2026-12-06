@@ -175,15 +175,17 @@ class PostEditedMarkTest extends TestCase
         $this->travel(1)->minutes();
         $this->update($post);
         $other = User::factory()->create();
+        // posts.destroy は返信リンク（posts.show）と同じ URL なので、URL だけでなく削除フォームの action で確かめる
+        $destroyForm = 'action="'.route('posts.destroy', $post).'"';
 
         $this->actingAs($this->user)->get(route('posts.index'))
             ->assertSee(route('posts.edit', $post), false)
-            ->assertSee(route('posts.destroy', $post), false);
+            ->assertSee($destroyForm, false);
 
         $this->actingAs($other)->get(route('posts.index'))
             ->assertSee('編集済み')
             ->assertDontSee(route('posts.edit', $post), false)
-            ->assertDontSee(route('posts.destroy', $post), false);
+            ->assertDontSee($destroyForm, false);
     }
 
     public function test_編集済みのポストを削除すると一覧から消える(): void
