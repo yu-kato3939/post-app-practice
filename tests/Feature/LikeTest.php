@@ -67,6 +67,17 @@ class LikeTest extends TestCase
             ->first(fn ($article) => str_contains($article, $title));
     }
 
+    /**
+     * そのタイトルのポストの、いいねのフォーム（action が /posts/{id}/like のもの）だけを返す。
+     * 本人のポストには削除フォームも出て、そちらにも _method=DELETE があるので、記事全体では見分けられない。
+     */
+    private function likeFormOf(User $viewer, string $title): string
+    {
+        preg_match('#<form action="[^"]*/posts/\d+/like".*?</form>#s', $this->articleOf($viewer, $title), $matches);
+
+        return $matches[0] ?? '';
+    }
+
     // ---- 表示 ----
 
     public function test_タイムラインのポストそれぞれにいいねのボタンと数が出る(): void
@@ -102,10 +113,15 @@ class LikeTest extends TestCase
         $plain = $this->makePost(title: '押していないポスト');
         Like::create(['post_id' => $liked->id, 'user_id' => $this->user->id]);
 
-        // likes.store と likes.destroy は同じ URL なので、URL ではなく送り方（DELETE の _method）まで見る
-        $this->assertStringContainsString('name="_method" value="DELETE"', $this->articleOf($this->user, '押したポスト'));
-        $this->assertStringNotContainsString('name="_method" value="DELETE"', $this->articleOf($this->user, '押していないポスト'));
-        $this->assertStringContainsString('action="'.route('likes.store', $plain).'"', $this->articleOf($this->user, '押していないポスト'));
+        $likedForm = $this->likeFormOf($this->user, '押したポスト');
+        $plainForm = $this->likeFormOf($this->user, '押していないポスト');
+
+        // likes.store と likes.destroy は同じ URL なので、URL ではなく送り方（DELETE の _method）まで見る。
+        // 記事全体で探すと、本人のポストに出る削除フォームの _method=DELETE に当たってしまうので、いいねのフォームだけを見る
+        $this->assertStringContainsString('action="'.route('likes.destroy', $liked).'"', $likedForm);
+        $this->assertStringContainsString('name="_method" value="DELETE"', $likedForm);
+        $this->assertStringContainsString('action="'.route('likes.store', $plain).'"', $plainForm);
+        $this->assertStringNotContainsString('name="_method"', $plainForm);
     }
 
     public function test_別のアカウントで見ると_そのアカウントが押していないポストは押していない見た目のまま数だけが増えている(): void
