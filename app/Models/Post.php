@@ -18,6 +18,15 @@ class Post extends Model
         'content',
     ];
 
+    /**
+     * 作成後に一度でも更新されたか。列は増やさず、updated_at が created_at より後かで見る。
+     * リプライは posts.updated_at を触らないので、リプライが付いただけでは編集済みにならない。
+     */
+    public function isEdited(): bool
+    {
+        return $this->updated_at->gt($this->created_at);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

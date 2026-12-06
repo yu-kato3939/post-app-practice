@@ -41,6 +41,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### タイムラインの今の動き（`/posts`）
 
 - 今ある動き（一覧・編集・削除）を壊さない。
+- 一度でも編集されたポストには「編集済み」が出る。列は足さず、`Post::isEdited()`（`updated_at` が `created_at` より後）で判定する。リプライは `posts.updated_at` を触らないので、リプライだけでは出ない。
 
 ### 編集画面（`/posts/{post}/edit`）
 
