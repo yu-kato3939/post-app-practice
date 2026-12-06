@@ -28,9 +28,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## アーキテクチャ
 
 - **認証は Laravel Fortify**。ログイン・登録・ログアウトのルートは Fortify が登録するので `routes/web.php` には無い。ビューの紐づけは `app/Providers/FortifyServiceProvider.php`（`auth.login` / `auth.register`）、登録処理は `app/Actions/Fortify/CreateNewUser.php`。ログイン後の遷移先は `config/fortify.php` の `home`（`/posts`）。
-- **投稿機能**は `PostController`（index / store / show / edit / update / destroy）、**リプライ**は `ReplyController`（store / destroy）。ルートはすべて `auth` ミドルウェアのグループ内。
+- **投稿機能**は `PostController`（index / store / show / edit / update / destroy）、**リプライ**は `ReplyController`（store / destroy）、**いいね**は `LikeController`（store / destroy）。ルートはすべて `auth` ミドルウェアのグループ内。
 - **認可は `PostPolicy`**（`update` / `delete` とも「投稿者本人のみ」）。`AuthServiceProvider::$policies` は空で、Policy はモデル名からの自動検出に頼っている。コントローラ側で `$this->authorize()` を呼び、他人の投稿は 403。ビュー側でも編集・削除ボタンを本人にだけ出している。
-- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
+- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
 - **ビュー**は `resources/views/` の Blade。共通レイアウトは無く、各ビューが独立した HTML でスタイルをインライン `<style>` に持つ。Vite 用のアセットは実質使っていない。
 - テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest`（＋ひな形の ExampleTest）がある。
 
@@ -41,7 +41,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### タイムラインの今の動き（`/posts`）
 
 - 今ある動き（一覧・編集・削除）を壊さない。
-- 一度でも編集されたポストには「編集済み」が出る。列は足さず、`Post::isEdited()`（`updated_at` が `created_at` より後）で判定する。リプライは `posts.updated_at` を触らないので、リプライだけでは出ない。
+- 一度でも編集されたポストには「編集済み」が出る。列は足さず、`Post::isEdited()`（`updated_at` が `created_at` より後）で判定する。リプライといいねは `posts.updated_at` を触らないので、それだけでは出ない（`Like` に `$touches` を付けない）。
+- 各ポストにいいねのボタンと数が出る。押すと `likes.store`（POST）で 1 つ増えて押した状態（`aria-pressed="true"`、`liked` クラス）になり、もう一度押すと `likes.destroy`（DELETE）で減る。押した状態は人ごとに別。数と押したかは `index` で `withCount` / `withExists` にまとめて取る。
 
 ### 編集画面（`/posts/{post}/edit`）
 
