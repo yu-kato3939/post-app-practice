@@ -21,6 +21,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        // status を落とすと下書きと公開の区別が消え、残した下書きがそのまま公開ポストとしてタイムラインに出てしまう。
+        // 公開してしまうより消すほうが安全なので、列を落とす前に下書きを消す（付いていたタグはカスケードで消える）
+        DB::table('posts')->where('status', 'draft')->delete();
+
         // NOT NULL に戻せるよう、空の値を空文字にしてから戻す
         DB::statement("UPDATE posts SET title = '' WHERE title IS NULL");
         DB::statement("UPDATE posts SET content = '' WHERE content IS NULL");
