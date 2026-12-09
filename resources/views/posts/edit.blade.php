@@ -119,6 +119,26 @@
             box-shadow: 0 0 0 3px rgba(232, 121, 43, 0.18);
         }
 
+        fieldset {
+            border: none;
+        }
+
+        legend {
+            color: #5B6570;
+            margin-bottom: 0.4rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+        }
+
+        .tag-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            margin: 0 0.9rem 0.2rem 0;
+            color: #0F1419;
+            cursor: pointer;
+        }
+
         .actions {
             display: flex;
             gap: 0.7rem;
@@ -223,6 +243,22 @@
                         <p class="error">{{ $message }}</p>
                     @enderror
                 </div>
+
+                <fieldset class="form-group">
+                    <legend>タグ</legend>
+                    @php
+                        // 全部外すと tag_ids 自体が送られないので、入力エラーで戻ったかは old 全体の有無で見分ける
+                        $checkedIds = session()->hasOldInput()
+                            ? (array) old('tag_ids', [])
+                            : $post->tags->pluck('id')->all();
+                    @endphp
+                    @foreach ($tags as $tag)
+                        <label class="tag-option"><input type="checkbox" name="tag_ids[]" value="{{ $tag->id }}" @checked(in_array($tag->id, $checkedIds))>#{{ $tag->name }}</label>
+                    @endforeach
+                    @if($errors->has('tag_ids') || $errors->has('tag_ids.*'))
+                        <p class="error">{{ $errors->first('tag_ids') ?: $errors->first('tag_ids.*') }}</p>
+                    @endif
+                </fieldset>
 
                 <div class="actions">
                     <button type="submit" class="btn btn-primary">更新</button>

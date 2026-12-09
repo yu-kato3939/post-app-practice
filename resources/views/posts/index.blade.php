@@ -18,7 +18,15 @@
         .logout-btn { background: #FFFFFF; color: #0F1419; border: 1px solid #D3D9DE; padding: 0.38rem 1rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; cursor: pointer; font-family: inherit; flex-shrink: 0; }
         .logout-btn:hover { background: #F7F8F9; }
         .logout-btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
-        .page-title { padding: 0.55rem 1rem 0.7rem; font-weight: 800; font-size: 1.06rem; }
+        .page-title { padding: 0.55rem 1rem 0.7rem; font-weight: 800; font-size: 1.06rem; display: flex; gap: 0.8rem; }
+        .page-title a:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .tags { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.3rem; }
+        .tag { color: #2F5AA8; font-size: 0.85rem; font-weight: 600; }
+        .tag:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .tag:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; border-radius: 4px; }
+        .composer fieldset { border: none; }
+        .composer legend { color: #5B6570; margin-bottom: 0.3rem; font-size: 0.8rem; font-weight: 700; }
+        .composer .tag-option { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0 0.9rem 0.2rem 0; color: #0F1419; font-weight: 600; cursor: pointer; }
         .post { display: flex; gap: 0.75rem; padding: 0.9rem 1rem; border-bottom: 1px solid #EFF1F4; }
         .post:hover { background: #F7F8F9; }
         .avatar { width: 44px; height: 44px; border-radius: 999px; flex-shrink: 0; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; }
@@ -68,10 +76,19 @@
                     </form>
                 </div>
             </div>
-            <div class="page-title">ホーム</div>
+            <div class="page-title">
+                @if($tag)
+                    <a href="{{ route('posts.index') }}">← ホーム</a>
+                    <span>#{{ $tag->name }}</span>
+                @else
+                    ホーム
+                @endif
+            </div>
         </header>
 
         <main class="feed">
+            {{-- タグの絞り込み画面には投稿フォームを出さない --}}
+            @unless($tag)
             <form class="composer" action="{{ route('posts.store') }}" method="POST">
                 @csrf
 
@@ -103,14 +120,26 @@
                     @enderror
                 </div>
 
+                <fieldset class="form-group">
+                    <legend>タグ</legend>
+                    {{-- 絞り込み中のタグを表す $tag と重ならないよう、選択肢は $option で回す --}}
+                    @foreach ($tags as $option)
+                        <label class="tag-option"><input type="checkbox" name="tag_ids[]" value="{{ $option->id }}" @checked(in_array($option->id, (array) old('tag_ids', [])))>#{{ $option->name }}</label>
+                    @endforeach
+                    @if($errors->has('tag_ids') || $errors->has('tag_ids.*'))
+                        <p class="error">{{ $errors->first('tag_ids') ?: $errors->first('tag_ids.*') }}</p>
+                    @endif
+                </fieldset>
+
                 <div class="composer-foot">
                     <span class="counter" id="content-counter" aria-live="polite">残り 140 字</span>
                     <button type="submit" class="post-btn">ポストする</button>
                 </div>
             </form>
+            @endunless
 
             @if($posts->isEmpty())
-                <p class="empty">まだポストがありません。</p>
+                <p class="empty">{{ $tag ? 'このタグのポストはありません。' : 'まだポストがありません。' }}</p>
             @else
                 @php
                     // アイコンの色は登録した名前から決まる（crc32 % 18）
@@ -158,6 +187,13 @@
                             </div>
                             <p class="post-title">{{ $post->title }}</p>
                             <p class="post-text">{{ $post->content }}</p>
+                            @if($post->tags->isNotEmpty())
+                                <div class="tags">
+                                    @foreach ($post->tags as $postTag)
+                                        <a href="{{ route('tags.show', $postTag) }}" class="tag">#{{ $postTag->name }}</a>
+                                    @endforeach
+                                </div>
+                            @endif
                             <div class="post-actions">
                                 @can('update', $post)
                                     <a href="{{ route('posts.edit', $post) }}">編集</a>
@@ -189,6 +225,8 @@
         </main>
     </div>
 
+    {{-- 文字数カウンターは投稿フォームの #content を使うので、フォームと一緒に外す --}}
+    @unless($tag)
     <script>
         (function () {
             var LIMIT = 140;
@@ -208,5 +246,6 @@
             update();
         })();
     </script>
+    @endunless
 </body>
 </html>

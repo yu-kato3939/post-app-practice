@@ -23,16 +23,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - テストは `phpunit.xml` で `DB_DATABASE=testing` を使う（Sail の MySQL コンテナ初回起動時に `testing` DB が自動作成される）。
 - 初回の `migrate` で「Connection refused」が出たら MySQL の起動待ち。少し待って再実行する。
+- 今の DB を残したままタグを足すときは、`migrate` のあとに `./vendor/bin/sail artisan db:seed --class=TagSeeder` を実行する（`migrate` だけではタグの選択肢が空になる）。
 - 練習用アカウント（シーダー）: `usera@example.com` / `userb@example.com`、パスワードはどちらも `password`。各自 2 件ずつ投稿あり（user A が `/posts/1`・`/posts/2`、user B が `/posts/3`・`/posts/4`）。
 
 ## アーキテクチャ
 
 - **認証は Laravel Fortify**。ログイン・登録・ログアウトのルートは Fortify が登録するので `routes/web.php` には無い。ビューの紐づけは `app/Providers/FortifyServiceProvider.php`（`auth.login` / `auth.register`）、登録処理は `app/Actions/Fortify/CreateNewUser.php`。ログイン後の遷移先は `config/fortify.php` の `home`（`/posts`）。
-- **投稿機能**は `PostController`（index / store / show / edit / update / destroy）、**リプライ**は `ReplyController`（store / destroy）、**いいね**は `LikeController`（store / destroy）。ルートはすべて `auth` ミドルウェアのグループ内。
+- **投稿機能**は `PostController`（index / store / show / edit / update / destroy）、**リプライ**は `ReplyController`（store / destroy）、**いいね**は `LikeController`（store / destroy）、**タグの絞り込み**は `TagController`（show）。ルートはすべて `auth` ミドルウェアのグループ内。
 - **認可は `PostPolicy`**（`update` / `delete` とも「投稿者本人のみ」）。`AuthServiceProvider::$policies` は空で、Policy はモデル名からの自動検出に頼っている。コントローラ側で `$this->authorize()` を呼び、他人の投稿は 403。ビュー側でも編集・削除ボタンを本人にだけ出している。
-- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
+- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。`posts` *—* `tags` は中間テーブル `post_tag`（モデルなし）で、ポストの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
 - **ビュー**は `resources/views/` の Blade。共通レイアウトは無く、各ビューが独立した HTML でスタイルをインライン `<style>` に持つ。Vite 用のアセットは実質使っていない。
-- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest`（＋ひな形の ExampleTest）がある。
+- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest` / `LikeTest` / `PostEditedMarkTest` / `PostTagStoreTest` / `PostTagUpdateTest` / `PostTagDisplayTest` / `TagFilterTest` / `TagSeederTest`（＋ひな形の ExampleTest）がある。
 
 ## アプリの前提
 
@@ -42,7 +43,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 今ある動き（一覧・編集・削除）を壊さない。
 - 一度でも編集されたポストには「編集済み」が出る。列は足さず、`Post::isEdited()`（`updated_at` が `created_at` より後）で判定する。リプライといいねは `posts.updated_at` を触らないので、それだけでは出ない（`Like` に `$touches` を付けない）。
-- 各ポストにいいねのボタンと数が出る。押すと `likes.store`（POST）で 1 つ増えて押した状態（`aria-pressed="true"`、`liked` クラス）になり、もう一度押すと `likes.destroy`（DELETE）で減る。押した状態は人ごとに別。数と押したかは `index` で `withCount` / `withExists` にまとめて取る。
+- 各ポストにいいねのボタンと数が出る。押すと `likes.store`（POST）で 1 つ増えて押した状態（`aria-pressed="true"`、`liked` クラス）になり、もう一度押すと `likes.destroy`（DELETE）で減る。押した状態は人ごとに別。数と押したかは `Post::scopeTimeline()` で `withCount` / `withExists` にまとめて取る。
+
+### タグ
+
+- タグは `Laravel`・`テスト`・`日常`・`失敗談`・`勉強会` の 5 つ（`TagSeeder`）。画面では `#` を付け、`tags.id` の昇順に出す。本文などに書いた `#` はただの文字。
+- 投稿フォームと編集画面のチェックボックスで 0〜5 個を選ぶ。付け替えは `posts.store` / `posts.update` の中だけで行う。
+- タグはタイムライン・ポスト詳細・絞り込み画面に出る。押すと `tags.show`（`/tags/{tag}`）で、そのタグのポストだけが新しい順に並ぶ。ビューは `posts.index` の使い回しで、投稿フォームは出ない。
+- タグだけを変えて更新しても「編集済み」が出る（紐づけが変わったときだけ `touch()` する）。
 
 ### 編集画面（`/posts/{post}/edit`）
 
