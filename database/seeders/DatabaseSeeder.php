@@ -96,5 +96,24 @@ class DatabaseSeeder extends Seeder
             // attach は posts.updated_at を動かさないので「編集済み」にならない
             $post->tags()->attach($tagIds->only($taggedPosts[$title] ?? [])->values());
         }
+
+        // 下書き。公開ポスト 25 件の番号を変えないよう、あとに足す。created_at と updated_at を同じにして「編集済み」を出さない。
+        // 空の表示も確かめられるよう、タイトルだけ・本文だけにしている。タグは付けない
+        $drafts = [
+            [$haruka, $tech, '書きかけの話', null, 2],
+            [$daichi, $etc, null, '思いついたことをあとでまとめる。', 4],
+        ];
+
+        foreach ($drafts as [$user, $category, $title, $content, $hoursAgo]) {
+            Post::create([
+                'user_id' => $user->id,
+                'category_id' => $category->id,
+                'title' => $title,
+                'content' => $content,
+                'status' => Post::STATUS_DRAFT,
+                'created_at' => now()->subHours($hoursAgo),
+                'updated_at' => now()->subHours($hoursAgo),
+            ]);
+        }
     }
 }

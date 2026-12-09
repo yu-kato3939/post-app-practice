@@ -30,10 +30,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **認証は Laravel Fortify**。ログイン・登録・ログアウトのルートは Fortify が登録するので `routes/web.php` には無い。ビューの紐づけは `app/Providers/FortifyServiceProvider.php`（`auth.login` / `auth.register`）、登録処理は `app/Actions/Fortify/CreateNewUser.php`。ログイン後の遷移先は `config/fortify.php` の `home`（`/posts`）。
 - **投稿機能**は `PostController`（index / store / show / edit / update / destroy）、**リプライ**は `ReplyController`（store / destroy）、**いいね**は `LikeController`（store / destroy）、**タグの絞り込み**は `TagController`（show）。ルートはすべて `auth` ミドルウェアのグループ内。
-- **認可は `PostPolicy`**（`update` / `delete` とも「投稿者本人のみ」）。`AuthServiceProvider::$policies` は空で、Policy はモデル名からの自動検出に頼っている。コントローラ側で `$this->authorize()` を呼び、他人の投稿は 403。ビュー側でも編集・削除ボタンを本人にだけ出している。
-- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。`posts` *—* `tags` は中間テーブル `post_tag`（モデルなし）で、ポストの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
+- **認可は `PostPolicy`**（`update` / `delete` は「投稿者本人のみ」、`view` は「公開は誰でも・下書きは本人だけ」、`interact`（リプライ・いいね）は「公開ポストだけ」）。`AuthServiceProvider::$policies` は空で、Policy はモデル名からの自動検出に頼っている。コントローラ側で `$this->authorize()` を呼び、他人の投稿は 403。ビュー側でも編集・削除ボタンを本人にだけ出している。
+- **データ**: `users` 1—* `posts` *—1 `categories`。`posts.status`（`draft` / `published`、既定は `published`）で下書きを表し、下書きのために `title` / `content` は NULL を許す（公開ポストでは入力チェックが必須にする）。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。`posts` *—* `tags` は中間テーブル `post_tag`（モデルなし）で、ポストの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
 - **ビュー**は `resources/views/` の Blade。共通レイアウトは無く、各ビューが独立した HTML でスタイルをインライン `<style>` に持つ。Vite 用のアセットは実質使っていない。
-- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest` / `LikeTest` / `PostEditedMarkTest` / `PostTagStoreTest` / `PostTagUpdateTest` / `PostTagDisplayTest` / `TagFilterTest` / `TagSeederTest`（＋ひな形の ExampleTest）がある。
+- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest` / `LikeTest` / `PostEditedMarkTest` / `PostTagStoreTest` / `PostTagUpdateTest` / `PostTagDisplayTest` / `TagFilterTest` / `TagSeederTest` / `DraftStoreTest` / `DraftListTest` / `DraftEditPublishTest` / `DraftAccessTest` / `DraftExistingBehaviorTest` / `DraftTagTest` / `DraftSeederTest`（＋ひな形の ExampleTest）がある。
 
 ## アプリの前提
 
@@ -51,6 +51,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 投稿フォームと編集画面のチェックボックスで 0〜5 個を選ぶ。付け替えは `posts.store` / `posts.update` の中だけで行う。
 - タグはタイムライン・ポスト詳細・絞り込み画面に出る。押すと `tags.show`（`/tags/{tag}`）で、そのタグのポストだけが新しい順に並ぶ。ビューは `posts.index` の使い回しで、投稿フォームは出ない。
 - タグだけを変えて更新しても「編集済み」が出る（紐づけが変わったときだけ `touch()` する）。
+
+### 下書き
+
+- 投稿フォームの「ポストする」の隣の「下書き保存」（`posts.store` に `action=draft`）で、`posts.status = draft` として保存する。「ポストする」は `action` を送らず、今までどおり公開。「下書き保存」は `formnovalidate` でブラウザの必須チェックを通さず、ボタンは「ポストする」の後に置く（タイトル欄の Enter が「ポストする」になるよう）。
+- 下書きはタイトルか本文のどちらかが空でも保存できる（両方空は `title` の下に「タイトルか本文を入力してください。」）。文字数（タイトル 255・本文 140）とトピック必須、タグのチェックは公開と同じ。公開のときは今のポスト作成と同じチェックで、タイトルのエラーも日本語。
+- 下書き一覧は `/drafts`（`drafts.index`）。本人の下書きだけを `updated_at` の新しい順（同時刻は `id` 降順）で出す。`/posts/drafts` にすると `/posts/{post}` に食われるので使わない。
+- 下書きの編集画面は `posts.edit` を使い回し、「下書き保存」「公開する」（`action=publish`）「キャンセル」（下書き一覧へ）を出す。`action` が無い・不明な下書きの更新は下書き保存にする（誤って公開しない）。公開済みポストに `action=draft` を送ると 403 で何も変えない（公開済みは下書きに戻せない）。
+- 公開すると `created_at` と `updated_at` を同じ時刻にそろえる（投稿日時は公開した日時、公開だけでは「編集済み」が出ない）。この保存はタグの付け替えのあとに行う。
+- 下書きの詳細（`posts.show`）は、本人は編集画面へ移り、他人は 403。下書きへのリプライ・いいねは本人でも 403。`Post::scopeTimeline()` が公開ポストだけを取るので、タイムラインとタグの絞り込みに下書きは出ない。
+- 下書きの保存・削除は下書き一覧へ、公開はタイムラインへ移る。
+- 練習用データ（シーダー）には、はるかとだいちの下書きが 1 件ずつある（公開ポスト 25 件のあと。タグなし）。
 
 ### 編集画面（`/posts/{post}/edit`）
 
