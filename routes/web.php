@@ -13,6 +13,8 @@ Route::get('/', function () {
 // 認証が必要なルート
 Route::middleware('auth')->group(function () {
     Route::get('/posts', [PostController::class, 'index'])->name('posts.index');
+    // /posts/{post} に食われないよう、URL は /posts/drafts ではなく /drafts にする
+    Route::get('/drafts', [PostController::class, 'drafts'])->name('drafts.index');
     Route::post('/posts', [PostController::class, 'store'])->name('posts.store');
     Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
     Route::get('/posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');

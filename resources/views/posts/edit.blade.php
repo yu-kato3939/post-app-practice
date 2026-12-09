@@ -217,7 +217,7 @@
 
                 <div class="form-group">
                     <label for="title">タイトル</label>
-                    <input type="text" id="title" name="title" value="{{ old('title', $post->title) }}" required>
+                    <input type="text" id="title" name="title" value="{{ old('title', $post->title) }}" @required(! $post->isDraft())>
                     @error('title')
                         <p class="error">{{ $message }}</p>
                     @enderror
@@ -237,7 +237,7 @@
 
                 <div class="form-group">
                     <label for="content">本文</label>
-                    <textarea id="content" name="content" required>{{ old('content', $post->content) }}</textarea>
+                    <textarea id="content" name="content" @required(! $post->isDraft())>{{ old('content', $post->content) }}</textarea>
                     <p class="counter" id="content-counter" aria-live="polite">残り 140 字</p>
                     @error('content')
                         <p class="error">{{ $message }}</p>
@@ -261,8 +261,15 @@
                 </fieldset>
 
                 <div class="actions">
-                    <button type="submit" class="btn btn-primary">更新</button>
-                    <a href="{{ route('posts.index') }}" class="btn btn-secondary">キャンセル</a>
+                    @if($post->isDraft())
+                        {{-- 下書きは空でも保存できるので、「下書き保存」はブラウザの必須チェックを通さない --}}
+                        <button type="submit" name="action" value="draft" formnovalidate class="btn btn-secondary">下書き保存</button>
+                        <button type="submit" name="action" value="publish" class="btn btn-primary">公開する</button>
+                        <a href="{{ route('drafts.index') }}" class="btn btn-secondary">キャンセル</a>
+                    @else
+                        <button type="submit" class="btn btn-primary">更新</button>
+                        <a href="{{ route('posts.index') }}" class="btn btn-secondary">キャンセル</a>
+                    @endif
                 </div>
             </form>
         </main>

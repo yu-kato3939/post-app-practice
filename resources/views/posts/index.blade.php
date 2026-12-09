@@ -60,6 +60,11 @@
         .post-btn { background: #0F1419; color: #fff; border: none; padding: 0.55rem 1.5rem; border-radius: 999px; font-size: 0.9rem; font-weight: 700; cursor: pointer; font-family: inherit; }
         .post-btn:hover { background: #272C30; }
         .post-btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
+        .drafts-link { margin-left: auto; color: #5B6570; font-size: 0.85rem; font-weight: 600; }
+        .composer-buttons { display: flex; gap: 0.5rem; }
+        .draft-btn { background: #fff; color: #0F1419; border: 1px solid #D3D9DE; padding: 0.55rem 1.2rem; border-radius: 999px; font-size: 0.9rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .draft-btn:hover { background: #F7F8F9; }
+        .draft-btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
         .error { color: #D6402C; font-size: 0.83rem; margin-top: 0.3rem; }
     </style>
 </head>
@@ -82,6 +87,7 @@
                     <span>#{{ $tag->name }}</span>
                 @else
                     ホーム
+                    <a href="{{ route('drafts.index') }}" class="drafts-link">下書き</a>
                 @endif
             </div>
         </header>
@@ -133,7 +139,12 @@
 
                 <div class="composer-foot">
                     <span class="counter" id="content-counter" aria-live="polite">残り 140 字</span>
-                    <button type="submit" class="post-btn">ポストする</button>
+                    <div class="composer-buttons">
+                        {{-- タイトル欄で Enter を押したときは先頭の送信ボタンが使われるので、「ポストする」を先に置く --}}
+                        <button type="submit" class="post-btn">ポストする</button>
+                        {{-- 下書きは空でも保存できるので、ブラウザの必須チェックを通さない --}}
+                        <button type="submit" name="action" value="draft" formnovalidate class="draft-btn">下書き保存</button>
+                    </div>
                 </div>
             </form>
             @endunless

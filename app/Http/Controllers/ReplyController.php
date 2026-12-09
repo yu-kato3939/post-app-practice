@@ -10,6 +10,9 @@ class ReplyController extends Controller
 {
     public function store(Request $request, Post $post)
     {
+        // 下書きには誰も返信できない。入力チェックより前に弾く
+        $this->authorize('interact', $post);
+
         // ブラウザは改行を CRLF（2 文字）で送る。画面の文字数と合わせるため LF（1 文字）にそろえる
         if (is_string($request->input('content'))) {
             $request->merge([

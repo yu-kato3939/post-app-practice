@@ -13,12 +13,32 @@ class Post extends Model
 {
     use HasFactory;
 
+    public const STATUS_DRAFT = 'draft';
+
+    public const STATUS_PUBLISHED = 'published';
+
     protected $fillable = [
         'user_id',
         'category_id',
         'title',
         'content',
+        'status',
     ];
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('posts.status', self::STATUS_PUBLISHED);
+    }
+
+    public function scopeDrafts(Builder $query): void
+    {
+        $query->where('posts.status', self::STATUS_DRAFT);
+    }
 
     /**
      * 作成後に一度でも更新されたか。列は増やさず、updated_at が created_at より後かで見る。
@@ -36,7 +56,9 @@ class Post extends Model
     {
         // 同時刻のポストが入れ替わらないよう id の降順も使う
         // いいねの数と、ログイン中の本人が押しているかは 1 回のクエリにまとめて取る（N+1 を避ける）
-        $query->with(['user', 'category', 'tags'])
+        // 下書きは本人にも出さない。タグの絞り込み画面も同じスコープなので、ここ 1 か所で両方から外れる
+        $query->published()
+            ->with(['user', 'category', 'tags'])
             ->withCount('likes')
             ->withExists(['likes as liked_by_me' => fn ($query) => $query->where('user_id', auth()->id())])
             ->latest()->latest('id');
