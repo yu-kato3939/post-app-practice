@@ -99,6 +99,41 @@ class PostTagStoreTest extends TestCase
         $this->assertDatabaseCount('post_tag', 0);
     }
 
+    public function test_tag_idsに空の要素があるとエラーになり保存されない(): void
+    {
+        // ブラウザ以外から tag_ids[]= を送られても post_tag.tag_id が NULL にならないことを見る
+        $this->store(['tag_ids' => ['']])
+            ->assertRedirect(route('posts.index'))
+            ->assertSessionHasErrors(['tag_ids.0' => '選んだタグが正しくありません。']);
+
+        $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('post_tag', 0);
+    }
+
+    public function test_同じタグを重ねて送るとエラーになり保存されない(): void
+    {
+        $id = $this->tags['Laravel']->id;
+
+        $this->store(['tag_ids' => [$id, $id]])
+            ->assertSessionHasErrors(['tag_ids.0' => '選んだタグが正しくありません。']);
+
+        $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('post_tag', 0);
+    }
+
+    public function test_タグを6つ送るとエラーになり保存されない(): void
+    {
+        // 5 つ（上限）は通るので、存在する 6 つ目を足して上限だけで落ちることを見る
+        $sixth = Tag::create(['name' => '六つ目']);
+
+        $this->store(['tag_ids' => [...$this->allTagIds(), $sixth->id]])
+            ->assertRedirect(route('posts.index'))
+            ->assertSessionHasErrors(['tag_ids' => 'タグは5つまで選べます。']);
+
+        $this->assertDatabaseCount('posts', 0);
+        $this->assertDatabaseCount('post_tag', 0);
+    }
+
     public function test_tag_idsが配列でないときも同じメッセージで落ちる(): void
     {
         $this->store(['tag_ids' => 'abc'])

@@ -118,6 +118,37 @@ class PostTagUpdateTest extends TestCase
         $this->assertSame(['Laravel'], $this->tagNames());
     }
 
+    public function test_tag_idsに空の要素があるとエラーになりタグは変わらない(): void
+    {
+        $this->update(['tag_ids' => ['']])
+            ->assertRedirect(route('posts.edit', $this->post))
+            ->assertSessionHasErrors(['tag_ids.0' => '選んだタグが正しくありません。']);
+
+        $this->assertSame(['Laravel'], $this->tagNames());
+        $this->assertDatabaseCount('post_tag', 1);
+    }
+
+    public function test_同じタグを重ねて送るとエラーになりタグは変わらない(): void
+    {
+        $id = $this->tags['テスト']->id;
+
+        $this->update(['tag_ids' => [$id, $id]])
+            ->assertSessionHasErrors(['tag_ids.0' => '選んだタグが正しくありません。']);
+
+        $this->assertSame(['Laravel'], $this->tagNames());
+    }
+
+    public function test_タグを6つ送るとエラーになりタグは変わらない(): void
+    {
+        $sixth = Tag::create(['name' => '六つ目']);
+
+        $this->update(['tag_ids' => [...$this->allTagIds(), $sixth->id]])
+            ->assertRedirect(route('posts.edit', $this->post))
+            ->assertSessionHasErrors(['tag_ids' => 'タグは5つまで選べます。']);
+
+        $this->assertSame(['Laravel'], $this->tagNames());
+    }
+
     public function test_タグのエラーメッセージは編集画面に出る(): void
     {
         $this->followingRedirects()

@@ -102,12 +102,15 @@ class PostController extends Controller
             'title' => 'required|string|max:255',
             'content' => 'required|string|max:140',
             'category_id' => 'required|exists:categories,id',
-            'tag_ids' => 'nullable|array',
-            'tag_ids.*' => 'bail|integer|exists:tags,id',
+            'tag_ids' => 'nullable|array|max:5',
+            'tag_ids.*' => 'bail|required|integer|distinct|exists:tags,id',
         ], [
             'content.required' => '本文を入力してください。',
             'content.max' => '本文は140文字以内で入力してください。',
             'tag_ids.array' => '選んだタグが正しくありません。',
+            'tag_ids.max' => 'タグは5つまで選べます。',
+            'tag_ids.*.required' => '選んだタグが正しくありません。',
+            'tag_ids.*.distinct' => '選んだタグが正しくありません。',
             'tag_ids.*.integer' => '選んだタグが正しくありません。',
             'tag_ids.*.exists' => '選んだタグが正しくありません。',
         ]);
