@@ -31,6 +31,10 @@
         .topic { margin-left: auto; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.7rem; font-weight: 700; }
         .post-title { font-weight: 700; font-size: 0.96rem; margin: 0.28rem 0 0.06rem; }
         .post-text { font-size: 0.94rem; line-height: 1.7; color: #0F1419; overflow-wrap: anywhere; white-space: pre-wrap; }
+        .tags { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.3rem; }
+        .tag { color: #2F5AA8; font-size: 0.85rem; font-weight: 600; }
+        .tag:hover { text-decoration: underline; text-underline-offset: 3px; }
+        .tag:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; border-radius: 4px; }
         .post-actions { display: flex; gap: 1.2rem; margin-top: 0.5rem; }
         .post-actions button { background: none; border: none; padding: 0; color: #5B6570; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit; }
         .post-actions button:hover { color: #D6402C; text-decoration: underline; text-underline-offset: 3px; }
@@ -107,6 +111,13 @@
                     </div>
                     <p class="post-title">{{ $post->title }}</p>
                     <p class="post-text">{{ $post->content }}</p>
+                    @if($post->tags->isNotEmpty())
+                        <div class="tags">
+                            @foreach ($post->tags as $tag)
+                                <a href="{{ route('tags.show', $tag) }}" class="tag">#{{ $tag->name }}</a>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </article>
 

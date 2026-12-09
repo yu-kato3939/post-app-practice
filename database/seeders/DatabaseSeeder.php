@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -36,6 +37,23 @@ class DatabaseSeeder extends Seeder
         $kento = User::create(['name' => 'けんと', 'email' => 'kento@example.com', 'password' => Hash::make('password')]);
         $akari = User::create(['name' => 'あかり', 'email' => 'akari@example.com', 'password' => Hash::make('password')]);
 
+        // タグ。ポストに付けるので先に登録する
+        $this->call(TagSeeder::class);
+        $tagIds = Tag::pluck('id', 'name');
+
+        // タグを付けるポスト（タイトル => タグ名）。ここに無いポストはタグなし
+        $taggedPosts = [
+            'マイグレーションの向き' => ['Laravel'],
+            'N+1にはまった' => ['Laravel', '失敗談'],
+            'バリデーションの置き場所' => ['Laravel'],
+            '今日の失敗' => ['失敗談'],
+            '勉強会やります' => ['Laravel', '勉強会'],
+            '猫が邪魔をする' => ['日常'],
+            'テストを先に書いてみた' => ['テスト'],
+            '夕焼けがすごかった' => ['日常'],
+            '休憩宣言' => ['日常'],
+        ];
+
         // ポスト（古い順に定義し、created_at は現在からの経過時間で固定する）
         $posts = [
             [$haruka, $notice, 'はじめまして', 'つぶやき投稿、はじめました。思ったことをぽつぽつ置いていきます。よろしくお願いします。', 200],
@@ -66,7 +84,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($posts as [$user, $category, $title, $content, $hoursAgo]) {
-            Post::create([
+            $post = Post::create([
                 'user_id' => $user->id,
                 'category_id' => $category->id,
                 'title' => $title,
@@ -74,6 +92,9 @@ class DatabaseSeeder extends Seeder
                 'created_at' => now()->subHours($hoursAgo),
                 'updated_at' => now()->subHours($hoursAgo),
             ]);
+
+            // attach は posts.updated_at を動かさないので「編集済み」にならない
+            $post->tags()->attach($tagIds->only($taggedPosts[$title] ?? [])->values());
         }
     }
 }

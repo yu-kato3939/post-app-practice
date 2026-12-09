@@ -4,37 +4,41 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Tag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 
 class PostController extends Controller
 {
     public function index()
     {
-        // タイムラインに出すポスト一覧（新しい順）とカテゴリ一覧を取得して表示する
-        // 同時刻のポストが入れ替わらないよう id の降順も使う
-        // いいねの数と、ログイン中の本人が押しているかは 1 回のクエリにまとめて取る（N+1 を避ける）
-        $posts = Post::with(['user', 'category'])
-            ->withCount('likes')
-            ->withExists(['likes as liked_by_me' => fn ($query) => $query->where('user_id', auth()->id())])
-            ->latest()->latest('id')->get();
+        // タイムラインに出すポスト一覧（新しい順）と、投稿フォームの選択肢を取得して表示する
+        $posts = Post::timeline()->get();
         $categories = Category::orderBy('id')->get();
+        $tags = Tag::orderBy('id')->get();
+        // 絞り込み画面と同じビューを使う。タイムラインでは絞り込むタグがない
+        $tag = null;
 
-        return view('posts.index', compact('posts', 'categories'));
+        return view('posts.index', compact('posts', 'categories', 'tags', 'tag'));
     }
 
     public function store(Request $request)
     {
         $validated = $this->validatePost($request);
 
-        // 投稿者はリクエストの値ではなく、ログイン中のユーザーから決める
-        $request->user()->posts()->create($validated);
+        DB::transaction(function () use ($request, $validated) {
+            // 投稿者はリクエストの値ではなく、ログイン中のユーザーから決める
+            $post = $request->user()->posts()->create(Arr::except($validated, 'tag_ids'));
+            $post->tags()->sync($validated['tag_ids'] ?? []);
+        });
 
         return redirect()->route('posts.index');
     }
 
     public function show(Post $post)
     {
-        $post->load(['user', 'category']);
+        $post->load(['user', 'category', 'tags']);
 
         // 新しい順。同時刻のものが入れ替わらないよう id の降順も使う
         $replies = $post->replies()->with('user')->latest()->latest('id')->get();
@@ -46,16 +50,28 @@ class PostController extends Controller
     {
         $this->authorize('update', $post);
 
+        $post->load('tags');
         $categories = Category::orderBy('id')->get();
+        $tags = Tag::orderBy('id')->get();
 
-        return view('posts.edit', compact('post', 'categories'));
+        return view('posts.edit', compact('post', 'categories', 'tags'));
     }
 
     public function update(Request $request, Post $post)
     {
         $this->authorize('update', $post);
 
-        $post->update($this->validatePost($request));
+        $validated = $this->validatePost($request);
+
+        DB::transaction(function () use ($post, $validated) {
+            $post->update(Arr::except($validated, 'tag_ids'));
+            $changes = $post->tags()->sync($validated['tag_ids'] ?? []);
+
+            // 紐づけの変更だけでは updated_at が動かないので、「編集済み」が出るよう進める
+            if ($changes['attached'] || $changes['detached']) {
+                $post->touch();
+            }
+        });
 
         return redirect()->route('posts.index');
     }
@@ -86,9 +102,14 @@ class PostController extends Controller
             'title' => 'required|string|max:255',
             'content' => 'required|string|max:140',
             'category_id' => 'required|exists:categories,id',
+            'tag_ids' => 'nullable|array',
+            'tag_ids.*' => 'bail|integer|exists:tags,id',
         ], [
             'content.required' => '本文を入力してください。',
             'content.max' => '本文は140文字以内で入力してください。',
+            'tag_ids.array' => '選んだタグが正しくありません。',
+            'tag_ids.*.integer' => '選んだタグが正しくありません。',
+            'tag_ids.*.exists' => '選んだタグが正しくありません。',
         ]);
     }
 }

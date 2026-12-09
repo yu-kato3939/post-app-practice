@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Post;
+use App\Models\Tag;
+
+class TagController extends Controller
+{
+    public function show(Tag $tag)
+    {
+        // 結合すると created_at がどのテーブルのものか曖昧になるので whereHas で絞る
+        $posts = Post::timeline()
+            ->whereHas('tags', fn ($query) => $query->where('tags.id', $tag->id))
+            ->get();
+
+        return view('posts.index', compact('posts', 'tag'));
+    }
+}
