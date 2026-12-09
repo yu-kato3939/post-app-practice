@@ -78,7 +78,8 @@ class TagSeederTest extends TestCase
             '夕焼けがすごかった' => ['日常'],
             '休憩宣言' => ['日常'],
         ], $tagged);
-        $this->assertCount(25, $posts);
+        // 練習用データには下書きも 2 件あるので、数えるのは公開ポストだけ
+        $this->assertCount(25, $posts->where('status', Post::STATUS_PUBLISHED));
         $this->assertTrue($posts->every(fn (Post $post) => ! $post->isEdited()));
     }
 }
