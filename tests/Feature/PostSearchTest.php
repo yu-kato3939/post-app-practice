@@ -126,6 +126,61 @@ class PostSearchTest extends TestCase
         $this->assertSame(['テーブルの話'], $this->titles('ﾃｰﾌﾞﾙ'));
     }
 
+    public function test_全角の記号と対応する半角の記号は区別しない(): void
+    {
+        $pairs = ['￥' => '¥', '￠' => '¢', '￡' => '£', '￢' => '¬', '￤' => '¦', '￣' => '¯', '｟' => '⦅', '｠' => '⦆'];
+
+        foreach ($pairs as $full => $half) {
+            $this->makePost("全角の{$full}");
+            $this->makePost("半角の{$half}");
+
+            $this->assertSame(["半角の{$half}", "全角の{$full}"], $this->titles($full));
+            $this->assertSame(["半角の{$half}", "全角の{$full}"], $this->titles($half));
+        }
+    }
+
+    public function test_結合文字の濁点を含むポストは合成済みの言葉で検索できる(): void
+    {
+        // 見た目では区別できないので、結合文字はコードポイントで書く
+        $decomposed = "か\u{3099}っこう";
+        $this->makePost($decomposed);
+
+        $this->assertSame([$decomposed], $this->titles('がっこう'));
+        // 合成した結果は「が」なので、濁点のない「か」には一致しない
+        $this->assertSame([], $this->titles('か'));
+    }
+
+    public function test_結合文字の濁点を含むキーワードは合成済みのポストに一致する(): void
+    {
+        $this->makePost('がっこう');
+        $this->makePost('かっこう');
+
+        $this->assertSame(['がっこう'], $this->titles("か\u{3099}っこう"));
+    }
+
+    public function test_結合文字の半濁点も合成して比べる(): void
+    {
+        $decomposed = "は\u{309A}ん";
+        $this->makePost($decomposed);
+
+        $this->assertSame([$decomposed], $this->titles('ぱん'));
+    }
+
+    public function test_半角カナに結合文字の濁点が付いていても一致する(): void
+    {
+        $decomposed = "ｶ\u{3099}ラス";
+        $this->makePost($decomposed);
+
+        $this->assertSame([$decomposed], $this->titles('ガラス'));
+    }
+
+    public function test_不正な文字コードを含むポストを比べても落ちない(): void
+    {
+        $post = new Post(['title' => "\xFF", 'content' => '本文']);
+
+        $this->assertFalse($post->matchesKeywords(['りんご']));
+    }
+
     public function test_ひらがなで検索するとカタカナだけのポストは出ない(): void
     {
         $this->makePost('ネコの話');

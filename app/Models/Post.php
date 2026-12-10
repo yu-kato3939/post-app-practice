@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Normalizer;
 
 class Post extends Model
 {
@@ -79,8 +80,20 @@ class Post extends Model
         // a: 全角英数記号を半角に、s: 全角空白を半角に、K と V: 半角カナを濁点ごと全角にする
         $text = mb_convert_kana($text, 'asKV');
 
-        // 次の 4 つの全角記号は a の対象外なので、個別に半角にする
-        $text = strtr($text, ['＂' => '"', '＇' => "'", '＼' => '\\', '～' => '~']);
+        // 次の全角記号は a の対象外なので、個別に半角にする
+        $text = strtr($text, [
+            '＂' => '"', '＇' => "'", '＼' => '\\', '～' => '~',
+            '￠' => '¢', '￡' => '£', '￢' => '¬', '￣' => '¯', '￤' => '¦', '￥' => '¥',
+            '｟' => '⦅', '｠' => '⦆',
+        ]);
+
+        // 結合文字の濁点・半濁点を 1 文字に合成する。半角カナに付いたものも合成できるよう、全角にしたあとで行う
+        $composed = Normalizer::normalize($text, Normalizer::FORM_C);
+
+        // 不正な文字コードでは false が返るので、そのときは合成せずに比べる
+        if ($composed !== false) {
+            $text = $composed;
+        }
 
         return mb_strtolower($text);
     }
