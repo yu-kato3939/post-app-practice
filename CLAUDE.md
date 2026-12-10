@@ -33,7 +33,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **認可は `PostPolicy`**（`update` / `delete` は「投稿者本人のみ」、`view` は「公開は誰でも・下書きは本人だけ」、`interact`（リプライ・いいね）は「公開ポストだけ」）。`AuthServiceProvider::$policies` は空で、Policy はモデル名からの自動検出に頼っている。コントローラ側で `$this->authorize()` を呼び、他人の投稿は 403。ビュー側でも編集・削除ボタンを本人にだけ出している。
 - **データ**: `users` 1—* `posts` *—1 `categories`。`posts.status`（`draft` / `published`、既定は `published`）で下書きを表し、下書きのために `title` / `content` は NULL を許す（公開ポストでは入力チェックが必須にする）。`posts.user_id` はユーザー削除でカスケード削除、`category_id` は制約のみ。`likes`（`post_id` と `user_id` の組は一意）はポスト・ユーザーの削除でカスケード削除。`posts` *—* `tags` は中間テーブル `post_tag`（モデルなし）で、ポストの削除でカスケード削除。バリデーションはコントローラ内の `$request->validate()`（FormRequest は未使用）。
 - **ビュー**は `resources/views/` の Blade。共通レイアウトは無く、各ビューが独立した HTML でスタイルをインライン `<style>` に持つ。Vite 用のアセットは実質使っていない。
-- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest` / `LikeTest` / `PostEditedMarkTest` / `PostTagStoreTest` / `PostTagUpdateTest` / `PostTagDisplayTest` / `TagFilterTest` / `TagSeederTest` / `DraftStoreTest` / `DraftListTest` / `DraftEditPublishTest` / `DraftAccessTest` / `DraftExistingBehaviorTest` / `DraftTagTest` / `DraftSeederTest`（＋ひな形の ExampleTest）がある。
+- テストは `tests/Feature/` に `PostStoreTest` / `PostUpdateTest` / `ReplyTest` / `LikeTest` / `PostEditedMarkTest` / `PostTagStoreTest` / `PostTagUpdateTest` / `PostTagDisplayTest` / `TagFilterTest` / `TagSeederTest` / `DraftStoreTest` / `DraftListTest` / `DraftEditPublishTest` / `DraftAccessTest` / `DraftExistingBehaviorTest` / `DraftTagTest` / `DraftSeederTest` / `PostSearchTest`（＋ひな形の ExampleTest）がある。
 
 ## アプリの前提
 
@@ -62,6 +62,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 下書きの詳細（`posts.show`）は、本人は編集画面へ移り、他人は 403。下書きへのリプライ・いいねは本人でも 403。`Post::scopeTimeline()` が公開ポストだけを取るので、タイムラインとタグの絞り込みに下書きは出ない。
 - 下書きの保存・削除は下書き一覧へ、公開はタイムラインへ移る。
 - 練習用データ（シーダー）には、はるかとだいちの下書きが 1 件ずつある（公開ポスト 25 件のあと。タグなし）。
+
+### 検索
+
+- タイムラインの上部の検索欄から `/posts?q=キーワード`（`posts.index` の GET）で検索する。対象は公開ポストのタイトルと本文だけ。下書き（本人のものも）・タグ名・リプライ・トピック名・投稿者名は対象外。
+- 空白（半角・全角）で区切った言葉をすべて含むポストを、新しい順に出す。言葉ごとにタイトルと本文のどちらにあってもよい。大文字小文字と全角半角は区別せず、ひらがなとカタカナ・濁点の有無は区別する。結合文字の濁点・半濁点（U+3099 / U+309A）は、合成してから比べる。`%` と `_` はただの文字。
+- 判定は DB の `LIKE` ではなく、`Post::timeline()` で取ったあとに `Post::matchesKeywords()`（PHP）で行う。照合順序ではこの区別を表せないため。
+- キーワードは 100 字まで（前後の空白を除き、間の空白は含む）。超えたら検索欄の下に「キーワードは100文字以内で入力してください。」を出して、いつものタイムラインを表示し、入力は欄に残す。`validate()` は使わず、エラーは `$errors` ではなく `$searchError` で渡す。空欄・空白だけはいつものタイムライン。
+- 検索結果は `posts.index` の使い回し。見出しは「（キーワード）」の検索結果と「← ホーム」で、投稿フォームは出さない。0 件は「一致するポストはありません。」。
+- タグの絞り込み画面には検索欄を出さない（絞り込みと検索は組み合わせない）。
+- 検索結果でのいいねは同じ結果にとどまる。編集の更新・キャンセルと削除は、今までどおりタイムラインへ戻る。
 
 ### 編集画面（`/posts/{post}/edit`）
 

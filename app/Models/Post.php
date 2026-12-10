@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Normalizer;
 
 class Post extends Model
 {
@@ -47,6 +48,54 @@ class Post extends Model
     public function isEdited(): bool
     {
         return $this->updated_at->gt($this->created_at);
+    }
+
+    /**
+     * すべての言葉が、タイトルか本文のどちらかに含まれるか。
+     * DB の照合順序では「ひらがなとカタカナは区別し、全角と半角は区別しない」を表せないので、PHP で比べる。
+     *
+     * @param  array<int, string>  $words
+     */
+    public function matchesKeywords(array $words): bool
+    {
+        $title = self::normalizeForSearch((string) $this->title);
+        $content = self::normalizeForSearch((string) $this->content);
+
+        foreach ($words as $word) {
+            $word = self::normalizeForSearch($word);
+
+            if (! str_contains($title, $word) && ! str_contains($content, $word)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * 大文字小文字と全角半角の違いをなくす。かなの種類と濁点の有無は残る。
+     */
+    private static function normalizeForSearch(string $text): string
+    {
+        // a: 全角英数記号を半角に、s: 全角空白を半角に、K と V: 半角カナを濁点ごと全角にする
+        $text = mb_convert_kana($text, 'asKV');
+
+        // 次の全角記号は a の対象外なので、個別に半角にする
+        $text = strtr($text, [
+            '＂' => '"', '＇' => "'", '＼' => '\\', '～' => '~',
+            '￠' => '¢', '￡' => '£', '￢' => '¬', '￣' => '¯', '￤' => '¦', '￥' => '¥',
+            '｟' => '⦅', '｠' => '⦆',
+        ]);
+
+        // 結合文字の濁点・半濁点を 1 文字に合成する。半角カナに付いたものも合成できるよう、全角にしたあとで行う
+        $composed = Normalizer::normalize($text, Normalizer::FORM_C);
+
+        // 不正な文字コードでは false が返るので、そのときは合成せずに比べる
+        if ($composed !== false) {
+            $text = $composed;
+        }
+
+        return mb_strtolower($text);
     }
 
     /**
