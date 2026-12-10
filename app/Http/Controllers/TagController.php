@@ -14,6 +14,9 @@ class TagController extends Controller
             ->whereHas('tags', fn ($query) => $query->where('tags.id', $tag->id))
             ->get();
 
-        return view('posts.index', compact('posts', 'tag'));
+        // タグの絞り込みと検索は組み合わせない
+        $isSearch = false;
+
+        return view('posts.index', compact('posts', 'tag', 'isSearch'));
     }
 }

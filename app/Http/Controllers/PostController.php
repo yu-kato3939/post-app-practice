@@ -8,19 +8,41 @@ use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class PostController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        // q[]=a のように配列で来ても落ちないよう、文字列でなければ空欄と同じにする
+        $keyword = is_string($request->query('q')) ? $request->query('q') : '';
+
+        // validate() は失敗すると前の画面へ戻るが、長すぎるときはこの URL のままタイムラインを出したい。
+        // $errors を差し替えると投稿フォームのエラーが消えるので、検索のエラーは別の変数で渡す
+        $searchError = Validator::make(
+            ['q' => $keyword],
+            ['q' => 'max:100'],
+            ['q.max' => 'キーワードは100文字以内で入力してください。'],
+        )->errors()->first('q');
+
+        // 不正な文字コードでは preg_split が false を返すので、言葉なしとして扱う
+        $words = $searchError ? [] : (preg_split('/[\s　]+/u', $keyword, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+        // キーワード「0」も検索するので、真偽値ではなく件数で見る
+        $isSearch = count($words) > 0;
+
         // タイムラインに出すポスト一覧（新しい順）と、投稿フォームの選択肢を取得して表示する
         $posts = Post::timeline()->get();
+
+        if ($isSearch) {
+            $posts = $posts->filter(fn (Post $post) => $post->matchesKeywords($words));
+        }
+
         $categories = Category::orderBy('id')->get();
         $tags = Tag::orderBy('id')->get();
         // 絞り込み画面と同じビューを使う。タイムラインでは絞り込むタグがない
         $tag = null;
 
-        return view('posts.index', compact('posts', 'categories', 'tags', 'tag'));
+        return view('posts.index', compact('posts', 'categories', 'tags', 'tag', 'keyword', 'isSearch', 'searchError'));
     }
 
     public function drafts(Request $request)

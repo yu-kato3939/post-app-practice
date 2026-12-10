@@ -66,6 +66,12 @@
         .draft-btn:hover { background: #F7F8F9; }
         .draft-btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
         .error { color: #D6402C; font-size: 0.83rem; margin-top: 0.3rem; }
+        .search { padding: 0.8rem 1rem; border-bottom: 1px solid #EFF1F4; }
+        .search-row { display: flex; gap: 0.5rem; }
+        .search input { flex: 1; min-width: 0; padding: 0.5rem 0.9rem; border: 1px solid #D3D9DE; border-radius: 999px; font-size: 0.95rem; font-family: inherit; background: #fff; color: #0F1419; }
+        .search input:focus { outline: none; border-color: #0F1419; box-shadow: 0 0 0 3px rgba(232, 121, 43, 0.18); }
+        .search-title { min-width: 0; overflow-wrap: anywhere; }
+        .page-title a { flex-shrink: 0; }
     </style>
 </head>
 <body>
@@ -85,6 +91,9 @@
                 @if($tag)
                     <a href="{{ route('posts.index') }}">← ホーム</a>
                     <span>#{{ $tag->name }}</span>
+                @elseif($isSearch)
+                    <a href="{{ route('posts.index') }}">← ホーム</a>
+                    <span class="search-title">「{{ $keyword }}」の検索結果</span>
                 @else
                     ホーム
                     <a href="{{ route('drafts.index') }}" class="drafts-link">下書き</a>
@@ -93,8 +102,22 @@
         </header>
 
         <main class="feed">
-            {{-- タグの絞り込み画面には投稿フォームを出さない --}}
+            {{-- タグの絞り込み画面には検索欄を出さない --}}
             @unless($tag)
+            {{-- 101 字のエラーを出せるよう maxlength は付けない。空欄でも送れるよう required も付けない --}}
+            <form class="search" action="{{ route('posts.index') }}" method="GET" role="search">
+                <div class="search-row">
+                    <input type="search" name="q" value="{{ $keyword }}" placeholder="キーワードで検索" aria-label="キーワード">
+                    <button type="submit" class="draft-btn">検索</button>
+                </div>
+                @if($searchError)
+                    <p class="error">{{ $searchError }}</p>
+                @endif
+            </form>
+            @endunless
+
+            {{-- タグの絞り込み画面と検索結果には投稿フォームを出さない --}}
+            @unless($tag || $isSearch)
             <form class="composer" action="{{ route('posts.store') }}" method="POST">
                 @csrf
 
@@ -150,7 +173,7 @@
             @endunless
 
             @if($posts->isEmpty())
-                <p class="empty">{{ $tag ? 'このタグのポストはありません。' : 'まだポストがありません。' }}</p>
+                <p class="empty">{{ $tag ? 'このタグのポストはありません。' : ($isSearch ? '一致するポストはありません。' : 'まだポストがありません。') }}</p>
             @else
                 @php
                     // アイコンの色は登録した名前から決まる（crc32 % 18）
@@ -237,7 +260,7 @@
     </div>
 
     {{-- 文字数カウンターは投稿フォームの #content を使うので、フォームと一緒に外す --}}
-    @unless($tag)
+    @unless($tag || $isSearch)
     <script>
         (function () {
             var LIMIT = 140;
