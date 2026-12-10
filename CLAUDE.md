@@ -24,7 +24,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - テストは `phpunit.xml` で `DB_DATABASE=testing` を使う（Sail の MySQL コンテナ初回起動時に `testing` DB が自動作成される）。
 - 初回の `migrate` で「Connection refused」が出たら MySQL の起動待ち。少し待って再実行する。
 - 今の DB を残したままタグを足すときは、`migrate` のあとに `./vendor/bin/sail artisan db:seed --class=TagSeeder` を実行する（`migrate` だけではタグの選択肢が空になる）。
-- 練習用アカウント（シーダー）: `usera@example.com` / `userb@example.com`、パスワードはどちらも `password`。各自 2 件ずつ投稿あり（user A が `/posts/1`・`/posts/2`、user B が `/posts/3`・`/posts/4`）。
+- 練習用アカウント（シーダー）: `usera@example.com`（はるか）/ `userb@example.com`（だいち）/ `mio@example.com`（みお）、パスワードはどれも `password`。公開ポスト 25 件と、はるか・だいちの下書きが 1 件ずつある。
 
 ## アーキテクチャ
 
@@ -84,6 +84,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 作業の進め方
 
 - 最後に結果を報告する。何件通ったか、直した箇所、回していないテストがあればその理由を書く。失敗が残るなら「通った」と言わずそのまま書く。
+- `claude -w` で作る書く場所（`.claude/worktrees/`）には `vendor` が無い。テストは書くだけにして実行せず、本体のフォルダでブランチを受け取って回す。
 
 ## PR の書き方
 
